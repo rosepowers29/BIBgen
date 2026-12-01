@@ -839,6 +839,101 @@ class ComparisonAnalyzer:
         plt.savefig(self.output_dir / f"{prefix}_overlay_residuals.png", dpi=300, bbox_inches='tight')
         plt.close()
 
+    def plot_kinematics_1d_ratio(self,
+        name1 : str,
+        name2 : str,
+        prefix: str = "comparison",
+        bins: int = 100,
+        normalized : bool = False,
+        ratio_range : Optional[tuple] = None):
+        """
+        Same panel layout and variables as plot_kinematics_1d, but each panel
+        shows the per-bin ratio name2 / name1 (e.g. Gen / MC) instead of the
+        overlaid histograms. Error bars are Poisson, propagated from the raw
+        counts in both histograms: sigma_r = r * sqrt(1/n2 + 1/n1).
+
+        With normalized=True, each histogram is scaled to unit area over its
+        configured range first, so the ratio compares shapes only (the scale
+        factor is a constant, so the relative errors are unchanged).
+
+        Bins where name1 has zero counts are left empty (ratio undefined).
+        ratio_range sets a common y-limit for all panels; None lets each panel
+        autoscale.
+        """
+        ref_hits = self.aggr_data[name1]
+        cmp_hits = self.aggr_data[name2]
+
+        has_time = 'time' in ref_hits and 'time' in cmp_hits and self.time_range is not None
+        ncols = 4 if has_time else 3
+        fig, axes = plt.subplots(2, ncols, figsize=(6 * ncols, 12))
+        fig.suptitle(f'{name2} / {name1}' + (' (shape-normalized)' if normalized else ''),
+                     fontsize=16, fontweight='bold')
+
+        # (row, col, data key, xlabel, title, xlim) -- same placement as plot_kinematics_1d
+        panel_specs = [
+            (0, 0, 'energy', 'Energy [GeV]', 'Energy',     self.energy_range),
+            (0, 1, 'phi',    'φ [rad]',      'φ',          self.phi_range),
+            (0, 2, 'eta',    'η',            'η',          self.eta_range),
+            (1, 0, 's',      's [mm]',       'Radial',     self.s_range),
+            (1, 1, 'z',      'z [mm]',       'Z Position', self.z_range),
+        ]
+        if has_time:
+            panel_specs.append((0, 3, 'time', 'Time [ns]', 'Time', self.time_range))
+
+        for row, col, key, xlabel, title, xlim in panel_specs:
+            ax = axes[row, col]
+            ref_vals = ref_hits[key]
+            cmp_vals = cmp_hits[key]
+            if key == 'eta':
+                ref_vals = ref_vals[np.isfinite(ref_vals)]
+                cmp_vals = cmp_vals[np.isfinite(cmp_vals)]
+
+            ref_counts, edges = np.histogram(ref_vals, bins=bins, range=xlim)
+            cmp_counts, _ = np.histogram(cmp_vals, bins=edges)
+            centers = 0.5 * (edges[:-1] + edges[1:])
+
+            with np.errstate(divide='ignore', invalid='ignore'):
+                ratio = np.where(ref_counts > 0, cmp_counts / ref_counts, np.nan)
+                rel_err = np.sqrt(np.where(cmp_counts > 0, 1.0 / cmp_counts, 0.0)
+                                  + np.where(ref_counts > 0, 1.0 / ref_counts, np.nan))
+            if normalized and cmp_counts.sum() > 0:
+                ratio = ratio * (ref_counts.sum() / cmp_counts.sum())
+            err = ratio * rel_err
+
+            ax.axhline(1, color='black', linewidth=1, linestyle='--')
+            ax.errorbar(centers, ratio, yerr=err, xerr=0.5 * (edges[1] - edges[0]),
+                        fmt='o', markersize=3, color='red', ecolor='red', elinewidth=1, alpha=0.8)
+            ax.set_xlabel(xlabel, fontsize=12)
+            ax.set_ylabel(f'{name2} / {name1}', fontsize=12)
+            ax.set_title(title, fontsize=13, fontweight='bold')
+            ax.set_xlim(*xlim)
+            if ratio_range is not None:
+                ax.set_ylim(*ratio_range)
+            ax.grid(True, alpha=0.3)
+
+        if has_time:
+            axes[1, 2].axis('off')
+
+        # Stats
+        stats_ax = axes[1, 3] if has_time else axes[1, 2]
+        stats_ax.axis('off')
+        n_ref, n_cmp = len(ref_hits['energy']), len(cmp_hits['energy'])
+        stats = f"""
+        {name2} / {name1}
+        ---------------
+
+        Hits:
+          {name1}: {n_ref:,}
+          {name2}: {n_cmp:,}
+          ratio: {n_cmp / n_ref if n_ref else float('nan'):.3f}
+        """
+        stats_ax.text(0.1, 0.5, stats, fontsize=10, verticalalignment='center',
+                       family='monospace', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.3))
+
+        plt.tight_layout()
+        plt.savefig(self.output_dir / f"{prefix}_ratio.png", dpi=300, bbox_inches='tight')
+        plt.close()
+
     def plot_clustering(self,
         event_id : str,
         data_keys : set = None,
