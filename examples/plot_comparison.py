@@ -189,6 +189,7 @@ def main(args):
 
     for genname in gen_input:
         analyzer.plot_kinematics_1d("MC", genname, prefix=gen_input[genname][1], normalized=False, log_scale=False)
+        analyzer.plot_kinematics_1d_ratio("MC", genname, prefix=gen_input[genname][1], normalized=False)
 
     write_wasserstein_distances(analyzer, "MC", tags, outpath)
     write_wasserstein_distances_2d(analyzer, "MC", tags, outpath, max_samples=args.wasserstein_2d_samples)
