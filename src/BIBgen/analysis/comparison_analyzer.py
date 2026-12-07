@@ -635,8 +635,8 @@ class ComparisonAnalyzer:
         gen_hits = self.aggr_data[name2]
 
         has_time = 'time' in mc_hits and 'time' in gen_hits and self.time_range is not None
-        ncols = 4 if has_time else 3
-        fig, axes = plt.subplots(2, ncols, figsize=(6 * ncols, 12))
+        # 2x3 grid: energy/phi/eta on top, s/z/time below (last slot blank if there is no time)
+        fig, axes = plt.subplots(2, 3, figsize=(18, 12))
         fig.suptitle('MC vs Generated', fontsize=16, fontweight='bold')
 
         # Energy
@@ -680,16 +680,16 @@ class ComparisonAnalyzer:
 
         # Time
         if has_time:
-            axes[0, 3].hist(mc_hits['time'], bins=bins, histtype='step', linewidth=2,
+            axes[1, 2].hist(mc_hits['time'], bins=bins, histtype='step', linewidth=2,
                            label='MC', color='blue', alpha=0.7, density=normalized, range=self.time_range)
-            axes[0, 3].hist(gen_hits['time'], bins=bins, histtype='step', linewidth=2,
+            axes[1, 2].hist(gen_hits['time'], bins=bins, histtype='step', linewidth=2,
                            label='Generated', color='red', alpha=0.7, density=normalized, range=self.time_range)
-            axes[0, 3].set_xlabel('Time [ns]', fontsize=12, loc='center')
-            axes[0, 3].set_ylabel('Counts', fontsize=12)
-            axes[0, 3].set_title('Time', fontsize=13, fontweight='bold')
-            axes[0, 3].set_xlim(*self.time_range)
-            axes[0, 3].legend()
-            axes[0, 3].grid(True, alpha=0.3)
+            axes[1, 2].set_xlabel('Time [ns]', fontsize=12, loc='center')
+            axes[1, 2].set_ylabel('Counts', fontsize=12)
+            axes[1, 2].set_title('Time', fontsize=13, fontweight='bold')
+            axes[1, 2].set_xlim(*self.time_range)
+            axes[1, 2].legend()
+            axes[1, 2].grid(True, alpha=0.3)
 
         # Radial
         axes[1, 0].hist(mc_hits['s'], bins=bins, histtype='step', linewidth=2,
@@ -722,8 +722,8 @@ class ComparisonAnalyzer:
             axes[1, 0].set_yscale('log')
             axes[1, 1].set_yscale('log')
 
-        for ax in axes[1, 2:]:
-            ax.axis('off')
+        if not has_time:
+            axes[1, 2].axis('off')
 
         plt.tight_layout()
         for ext in formats:
