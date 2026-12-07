@@ -188,7 +188,8 @@ def main(args):
         analyzer.load_from_dict(name, gendata[name], sphering=Sphering(mu, std), exponentiate_energy=log_energy, exponentiate_time=log_time)
 
     for genname in gen_input:
-        analyzer.plot_kinematics_1d("MC", genname, prefix=gen_input[genname][1], normalized=False, log_scale=False)
+        analyzer.plot_kinematics_1d("MC", genname, prefix=gen_input[genname][1], normalized=False, log_scale=False,
+                                    transparent=args.transparent, formats=tuple(args.formats.split(",")))
         analyzer.plot_kinematics_1d_ratio("MC", genname, prefix=gen_input[genname][1], normalized=False)
 
     write_wasserstein_distances(analyzer, "MC", tags, outpath)
@@ -217,6 +218,10 @@ if __name__ == "__main__":
     parser.add_argument("--max-sphered", type=none_or_float, default=10.0,
         help="Drop generated events with any |value| above this in sphered units (diverged "
              "samples); non-finite events are always dropped. 'none' drops only non-finite events.")
+    parser.add_argument("--transparent", action="store_true",
+        help="Save the 1D overlay plot without a background (e.g. for a dark poster)")
+    parser.add_argument("--formats", default="png,pdf,svg",
+        help="Comma-separated file formats for the 1D overlay plot")
     parser.add_argument("--wasserstein-2d-samples", type=none_or_int, default=200,
         help="Per-dataset subsample cap for the 2D (eta-phi, s-z) Wasserstein distances, or "
              "'none' to disable subsampling -- wasserstein_distance_nd solves an exact transport "

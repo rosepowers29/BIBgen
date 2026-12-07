@@ -623,8 +623,14 @@ class ComparisonAnalyzer:
                                 prefix: str = "comparison",
                                 bins: int = 100,
                                 normalized : bool = True,
-                                log_scale : bool = True):
-        """Plot MC and generated data overlayed on same axes."""
+                                log_scale : bool = True,
+                                transparent : bool = False,
+                                formats : tuple = ("png",)):
+        """Plot MC and generated data overlayed on same axes.
+
+        transparent: save without a figure background (e.g. for a dark poster).
+        formats: file extensions to write, e.g. ("png", "pdf", "svg").
+        """
         mc_hits = self.aggr_data[name1]
         gen_hits = self.aggr_data[name2]
 
@@ -638,7 +644,8 @@ class ComparisonAnalyzer:
                        label='MC', color='blue', alpha=0.7, density=normalized, range=self.energy_range)
         axes[0, 0].hist(gen_hits['energy'], bins=bins, histtype='step', linewidth=2, 
                        label='Generated', color='red', alpha=0.7, density=normalized, range=self.energy_range)
-        axes[0, 0].set_xlabel('Energy [GeV]', fontsize=12)
+        # centred so it doesn't collide with the x10^n offset text at the right end of the axis
+        axes[0, 0].set_xlabel('Energy [GeV]', fontsize=12, loc='center')
         axes[0, 0].set_ylabel('Counts', fontsize=12)
         axes[0, 0].set_title('Energy', fontsize=13, fontweight='bold')
         axes[0, 0].set_xlim(*self.energy_range)
@@ -677,7 +684,7 @@ class ComparisonAnalyzer:
                            label='MC', color='blue', alpha=0.7, density=normalized, range=self.time_range)
             axes[0, 3].hist(gen_hits['time'], bins=bins, histtype='step', linewidth=2,
                            label='Generated', color='red', alpha=0.7, density=normalized, range=self.time_range)
-            axes[0, 3].set_xlabel('Time [ns]', fontsize=12)
+            axes[0, 3].set_xlabel('Time [ns]', fontsize=12, loc='center')
             axes[0, 3].set_ylabel('Counts', fontsize=12)
             axes[0, 3].set_title('Time', fontsize=13, fontweight='bold')
             axes[0, 3].set_xlim(*self.time_range)
@@ -715,33 +722,12 @@ class ComparisonAnalyzer:
             axes[1, 0].set_yscale('log')
             axes[1, 1].set_yscale('log')
 
-        if has_time:
-            axes[1, 2].axis('off')
-
-        # Stats
-        stats_ax = axes[1, 3] if has_time else axes[1, 2]
-        stats_ax.axis('off')
-        stats = f"""
-        MC vs Generated
-        ───────────────
-        
-        Hits:
-          MC:  {len(mc_hits['energy']):,}
-          Gen: {len(gen_hits['energy']):,}
-        
-        Energy mean:
-          MC:  {np.mean(mc_hits['energy']):.3f}
-          Gen: {np.mean(gen_hits['energy']):.3f}
-        
-        η range:
-          MC:  [{np.min(eta_mc):.2f}, {np.max(eta_mc):.2f}]
-          Gen: [{np.min(eta_gen):.2f}, {np.max(eta_gen):.2f}]
-        """
-        stats_ax.text(0.1, 0.5, stats, fontsize=10, verticalalignment='center',
-                       family='monospace', bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.3))
+        for ax in axes[1, 2:]:
+            ax.axis('off')
 
         plt.tight_layout()
-        plt.savefig(self.output_dir / f"{prefix}_overlay.png", dpi=300, bbox_inches='tight')
+        for ext in formats:
+            plt.savefig(self.output_dir / f"{prefix}_overlay.{ext}", dpi=300, bbox_inches='tight', transparent=transparent)
         plt.close()
 
     def plot_kinematics_1d_with_residuals(self,
